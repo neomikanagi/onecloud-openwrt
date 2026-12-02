@@ -4,7 +4,7 @@
 
 源码是官方 [openwrt/openwrt](https://github.com/openwrt/openwrt) 最新的 `v25.12.x` 正式发布版（不是分支头）。官方源码树里没有 S805 的 target，设备支持（设备树、6.12 内核补丁、镜像打包）由本仓库的 `target/linux/amlogic` 提供。
 
-每月 1 号自动云编译一次，产物发在 [Releases](../../releases)。
+每月 1 号 02:00 UTC 自动云编译一次，产物发在 [Releases](../../releases)。同一时刻 [Build passwall2](.github/workflows/build-passwall2.yml) 拉起 `passwall2` 分支，标签 `passwall2-v*`，不标 Latest。
 
 ## 下载哪个文件
 
