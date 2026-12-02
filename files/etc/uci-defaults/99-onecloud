@@ -28,6 +28,29 @@ uci -q commit dhcp
 uci -q commit system
 uci -q commit luci
 
+# No proxy until the owner adds a node.
+if [ -x /etc/init.d/passwall2 ]; then
+	[ -s /etc/config/passwall2 ] || cp /usr/share/passwall2/0_default_config /etc/config/passwall2
+	uci set passwall2.@global[0].enabled='0'
+	uci set passwall2.@global[0].dns_redirect='0'
+	uci set passwall2.@global[0].acl_enable='0'
+	uci set passwall2.@global_forwarding[0].prefer_nft='1'
+	uci commit passwall2
+fi
+if [ -x /etc/init.d/homeproxy ]; then
+	uci -q set homeproxy.config.enabled='0'
+	uci commit homeproxy
+	/etc/init.d/homeproxy disable
+fi
+if [ -x /etc/init.d/adguardhome ]; then
+	uci set adguardhome.config.work_dir='/tmp/adguardhome'
+	uci set adguardhome.config.gc='50'
+	uci set adguardhome.config.maxprocs='2'
+	uci set adguardhome.config.memlimit='104857600'
+	uci commit adguardhome
+	/etc/init.d/adguardhome disable
+fi
+
 /etc/init.d/irqbalance enable 2>/dev/null
 
 # The OneCloud has a single onboard gigabit port, so WAN has to come from a
