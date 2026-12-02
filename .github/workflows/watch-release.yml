@@ -1,0 +1,42 @@
+name: Watch for a new OpenWrt release
+
+# Daily. When the newest official stable tag (OPENWRT_SERIES can hold a series)
+# has no release here yet, start the builds now instead of waiting for the 1st.
+# A workflow that already ran in the last 3 days is not started again, so a
+# failing new series is retried every few days, not daily.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OPENWRT_SERIES: ${{ vars.OPENWRT_SERIES }}
+      MAIN_RELEASE: onecloud-homeproxy-
+      PASSWALL2_RELEASE: onecloud-passwall2-
+      BUILD: build.yml
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the builds for a release that is not here yet
+        run: |
+          . scripts/series-lib.sh
+          tag=$(series_latest_tag https://github.com/openwrt/openwrt.git "$SERIES_LINE")
+          [ -n "$tag" ] || { echo "::error::no official ${SERIES_LINE:-stable} tag"; exit 1; }
+          have=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName -q '.[].tagName')
+          since=$(date -u -d '3 days ago' +%Y-%m-%d)
+          recent() { gh run list --repo "$GITHUB_REPOSITORY" --workflow "$1" --branch "$2" --created ">=$since" --json databaseId -q length; }
+          echo "newest OpenWrt: $tag"
+          if grep -qx "${MAIN_RELEASE}${tag}" <<<"$have"; then echo "main: released"
+          elif [ "$(recent "$BUILD" main)" != 0 ]; then echo "main: built recently, not starting again"
+          else gh workflow run "$BUILD" --repo "$GITHUB_REPOSITORY" --ref main; echo "main: build started"; fi
+          if grep -qx "${PASSWALL2_RELEASE}${tag}" <<<"$have"; then echo "passwall2: released"
+          elif [ "$(recent "$BUILD" passwall2)" != 0 ]; then echo "passwall2: built recently, not starting again"
+          else gh workflow run build-passwall2.yml --repo "$GITHUB_REPOSITORY" --ref main; echo "passwall2: build started"; fi
