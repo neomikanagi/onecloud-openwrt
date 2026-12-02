@@ -11,14 +11,18 @@ uci -q set system.@system[0].zram_comp_algo='lz4'
 uci -q set system.@system[0].timezone='JST-9'
 uci -q set system.@system[0].zonename='Asia/Tokyo'
 
-# Serve time to the LAN as well as sync from upstream.
+# Same NTP set as the other two devices.
+uci -q get system.ntp >/dev/null || uci set system.ntp=timeserver
+uci -q delete system.ntp.server
+uci add_list system.ntp.server='162.159.200.123'
+uci add_list system.ntp.server='216.239.35.0'
+uci add_list system.ntp.server='ntp.nict.jp'
+uci set system.ntp.enabled='1'
 uci -q set system.ntp.enable_server='1'
 
 uci -q set luci.main.lang='zh_cn'
 
-# Bigger DNS cache: the default 150 entries turns over constantly once a
-# few clients and a proxy are asking.
-uci -q set dhcp.@dnsmasq[0].cachesize='1000'
+uci -q set dhcp.@dnsmasq[0].cachesize='10000'
 uci -q commit dhcp
 
 uci -q commit system

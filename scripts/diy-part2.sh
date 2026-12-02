@@ -5,12 +5,21 @@ set -euo pipefail
 
 LAN_IP="${1:-10.10.10.1}"
 USE_CCACHE="${2:-true}"
+ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 
 CFG=package/base-files/files/bin/config_generate
 
-# HomeProxy is not in the official feeds; it lives in its own repo.
-rm -rf package/homeproxy
-git clone --depth=1 https://github.com/immortalwrt/homeproxy.git package/homeproxy
+PROXY=$(tr -d '[:space:]' < "${ROOT}/config/proxy")
+if [[ "${PROXY}" == homeproxy ]]; then
+    rm -rf package/homeproxy
+    git clone --depth=1 https://github.com/immortalwrt/homeproxy.git package/homeproxy
+fi
+
+# luci-app-dockerman depends on ttyd. This series does not ship a web terminal.
+DM=feeds/luci/applications/luci-app-dockerman/Makefile
+if [[ -f $DM ]]; then
+    sed -i -E '/^[[:space:]]*\+ttyd[[:space:]]*\\?[[:space:]]*$/d' "$DM"
+fi
 
 # LAN address
 sed -i "s/192\.168\.1\.1/${LAN_IP}/g" "$CFG"
@@ -19,11 +28,11 @@ sed -i "s/192\.168\.1\.1/${LAN_IP}/g" "$CFG"
 # 25.12's config_generate uses timezone='GMT0', so sed on timezone='UTC' misses.
 sed -i "s/hostname='OpenWrt'/hostname='OneCloud'/g" "$CFG"
 
-# NTP pool -> reachable public servers, plus keep serving time on the LAN
-sed -i 's/0\.openwrt\.pool\.ntp\.org/time.windows.com/' "$CFG"
-sed -i 's/1\.openwrt\.pool\.ntp\.org/time.apple.com/' "$CFG"
-sed -i 's/2\.openwrt\.pool\.ntp\.org/time.google.com/' "$CFG"
-sed -i 's/3\.openwrt\.pool\.ntp\.org/time.cloudflare.com/' "$CFG"
+# Same NTP set as the other two devices.
+sed -i 's/0\.openwrt\.pool\.ntp\.org/162.159.200.123/' "$CFG"
+sed -i 's/1\.openwrt\.pool\.ntp\.org/216.239.35.0/' "$CFG"
+sed -i 's/2\.openwrt\.pool\.ntp\.org/ntp.nict.jp/' "$CFG"
+sed -i 's/3\.openwrt\.pool\.ntp\.org/162.159.200.1/' "$CFG"
 
 # Default root password: "password". Change it on first login.
 sed -i 's|^root:::0:99999:7:::|root:$1$V4UetPzk$CYXluq4wUazHjmCDBCqXF.::0:99999:7:::|' \

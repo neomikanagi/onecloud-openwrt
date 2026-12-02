@@ -67,15 +67,22 @@ jobs:
           # Build from a tagged point release, not the branch head. The head of
           # a stable branch carries commits that have not been through a
           # release, which is the wrong trade for an unattended monthly build.
-          tag=$(git ls-remote --tags --refs "${REPO_URL}" "${REPO_SERIES}.*" \
-                | awk -F/ '{print $NF}' | sort -V | tail -1)
-          [ -n "$tag" ] || { echo "::error::no ${REPO_SERIES}.* tag found"; exit 1; }
-          echo "building OpenWrt $tag"
+          . "${GITHUB_WORKSPACE}/scripts/series-lib.sh"
+          tag=$(series_latest_tag "${REPO_URL}" "${SERIES_LINE}")
+          [ -n "$tag" ] || { echo "::error::no ${SERIES_LINE}* tag found"; exit 1; }
+          PROXY=$(tr -d '[:space:]' < "${GITHUB_WORKSPACE}/config/proxy")
+          case "$PROXY" in
+            homeproxy) prefix=onecloud-homeproxy- ;;
+            passwall2) prefix=onecloud-passwall2- ;;
+            *) echo "::error::config/proxy must be homeproxy or passwall2"; exit 1 ;;
+          esac
+          echo "building OpenWrt $tag ($PROXY)"
           git clone --depth=1 --single-branch --branch "$tag" "${REPO_URL}" openwrt
           ln -sfn /workdir/openwrt "${GITHUB_WORKSPACE}/openwrt"
-          echo "OPENWRT_SHA=$(git -C openwrt rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          echo "OPENWRT_SHA=$(git -C openwrt rev-parse HEAD)" >> "$GITHUB_ENV"
           echo "OPENWRT_VERSION=$tag" >> "$GITHUB_ENV"
-          echo "RELEASE_TAG=v$(date +%Y.%m.%d)" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=${prefix}${tag}" >> "$GITHUB_ENV"
+          echo "RELEASE_PREFIX=${prefix}" >> "$GITHUB_ENV"
 
       - name: Cache ccache and downloads
         uses: actions/cache@v4
@@ -100,6 +107,9 @@ jobs:
             openwrt/target/linux/amlogic/base-files/etc/uci-defaults/*
           cd openwrt
           "${GITHUB_WORKSPACE}/scripts/diy-part1.sh"
+          if [[ "$(tr -d '[:space:]' < "${GITHUB_WORKSPACE}/config/proxy")" == passwall2 ]]; then
+            "${GITHUB_WORKSPACE}/scripts/passwall2-feeds.sh" "${GITHUB_WORKSPACE}/openwrt"
+          fi
 
       - name: Update and install feeds
         run: |
@@ -202,7 +212,7 @@ jobs:
           tag_name: ${{ env.RELEASE_TAG }}
           name: OneCloud OpenWrt ${{ env.RELEASE_TAG }}
           files: /tmp/fw/*
-          make_latest: true
+          make_latest: ${{ github.ref_name == 'main' }}
           body: |
             OpenWrt `${{ env.OPENWRT_VERSION }}` (`${{ env.OPENWRT_SHA }}`) for Thunder OneCloud (Amlogic S805).
 
@@ -221,6 +231,7 @@ jobs:
         continue-on-error: true
         with:
           keep_latest: 6
+          delete_tag_pattern: ${{ env.RELEASE_PREFIX }}
           delete_tags: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
