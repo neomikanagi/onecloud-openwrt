@@ -71,6 +71,7 @@ onecloud-install-emmc
 - 官方 LuCI + 简体中文
 - Docker + Docker Compose + LuCI 管理界面
 - HomeProxy（sing-box）
+- 动态 DNS（`ddns-scripts` + LuCI Dynamic DNS）
 - zram 压缩交换分区、BBR、irqbalance、多核软中断分流
 - USB 存储（ext4 / vfat / exfat / ntfs3 / f2fs）
 - USB 网卡（RTL8152、AX88179、ASIX、SMSC95xx）、安卓 / iPhone USB 共享网络、4G 上网卡
