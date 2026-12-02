@@ -2,7 +2,7 @@
 # Prepend PassWall2 feeds. Idempotent. Usage: passwall2-feeds.sh <openwrt-tree>
 set -euo pipefail
 DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-# shellcheck source=series-lib.sh
+# shellcheck source-path=SCRIPTDIR source=series-lib.sh
 . "$DIR/series-lib.sh"
 TREE=${1:?Usage: passwall2-feeds.sh <openwrt-tree>}
 FEEDS=$TREE/feeds.conf.default

@@ -1,12 +1,14 @@
 name: Build passwall2
 
-# GitHub runs schedules only on the default branch. This starts the passwall2
-# branch's own build.yml, which compiles the newest v25.12.x tag. Releases stay
-# passwall2-v* and are not marked Latest.
+# GitHub runs schedules only on the default branch. This merges main into
+# passwall2, then starts the passwall2 branch's own build.yml (not marked
+# Latest). GITHUB_TOKEN may not push workflow-file changes: if main changed
+# one, or the merge conflicts, a warning asks for a manual merge and passwall2
+# builds as it is.
 
 on:
   schedule:
-    - cron: "0 2 1 * *"
+    - cron: "30 2 1 * *"
   workflow_dispatch:
 
 permissions:
@@ -17,26 +19,23 @@ jobs:
   start:
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout passwall2
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           ref: passwall2
           fetch-depth: 0
-
-      - name: Merge device fixes from main
+      - name: Merge main into passwall2
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin main
           if git merge-base --is-ancestor origin/main HEAD; then
             echo "passwall2 already contains main"
-          elif git merge --no-edit origin/main; then
-            git push origin HEAD:passwall2
-          else
+          elif ! git merge --no-edit origin/main; then
             git merge --abort
-            echo "::warning::main did not merge cleanly into passwall2; building the branch as it is"
+            echo "::warning::main does not merge cleanly into passwall2. Merge by hand; building passwall2 as it is."
+          elif ! git push origin HEAD:passwall2; then
+            echo "::warning::could not push the merge (a workflow file changed?). Merge by hand; building passwall2 as it is."
           fi
-
       - name: Start the passwall2 build
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

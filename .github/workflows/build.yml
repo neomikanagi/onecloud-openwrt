@@ -22,8 +22,7 @@ permissions:
 env:
   TZ: Etc/UTC
   REPO_URL: https://github.com/openwrt/openwrt
-  REPO_BRANCH: openwrt-25.12
-  REPO_SERIES: v25.12
+  OPENWRT_SERIES: ${{ vars.OPENWRT_SERIES }} # empty = follow the newest stable series
   LAN_IP: ${{ inputs.lan_ip || '10.10.10.1' }}
   USE_CCACHE: ${{ github.event_name != 'workflow_dispatch' && 'true' || (inputs.use_ccache && 'true' || 'false') }}
   AMLIMG_VERSION: v0.3.1
@@ -61,7 +60,7 @@ jobs:
           sudo chown "$USER:$USER" /workdir
           df -hT
 
-      - name: Clone the newest OpenWrt ${{ env.REPO_SERIES }} release tag
+      - name: Clone the newest OpenWrt release tag
         working-directory: /workdir
         run: |
           # Build from a tagged point release, not the branch head. The head of
@@ -69,7 +68,7 @@ jobs:
           # release, which is the wrong trade for an unattended monthly build.
           . "${GITHUB_WORKSPACE}/scripts/series-lib.sh"
           tag=$(series_latest_tag "${REPO_URL}" "${SERIES_LINE}")
-          [ -n "$tag" ] || { echo "::error::no ${SERIES_LINE}* tag found"; exit 1; }
+          [ -n "$tag" ] || { echo "::error::no ${SERIES_LINE:-stable} tag found"; exit 1; }
           PROXY=$(tr -d '[:space:]' < "${GITHUB_WORKSPACE}/config/proxy")
           case "$PROXY" in
             homeproxy) prefix=onecloud-homeproxy- ;;
@@ -81,6 +80,7 @@ jobs:
           ln -sfn /workdir/openwrt "${GITHUB_WORKSPACE}/openwrt"
           echo "OPENWRT_SHA=$(git -C openwrt rev-parse HEAD)" >> "$GITHUB_ENV"
           echo "OPENWRT_VERSION=$tag" >> "$GITHUB_ENV"
+          echo "OPENWRT_LINE=${tag%.*}" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=${prefix}${tag}" >> "$GITHUB_ENV"
           echo "RELEASE_PREFIX=${prefix}" >> "$GITHUB_ENV"
 
@@ -90,9 +90,9 @@ jobs:
           path: |
             /workdir/openwrt/.ccache
             /workdir/openwrt/dl
-          key: onecloud-v2-${{ env.REPO_BRANCH }}-${{ hashFiles('config/onecloud.config') }}
+          key: onecloud-v2-${{ env.OPENWRT_LINE }}-${{ hashFiles('config/onecloud.config') }}
           restore-keys: |
-            onecloud-v2-${{ env.REPO_BRANCH }}-
+            onecloud-v2-${{ env.OPENWRT_LINE }}-
 
       - name: Inject target and custom files
         run: |
