@@ -26,8 +26,8 @@ uci -q commit luci
 
 /etc/init.d/irqbalance enable 2>/dev/null
 
-# The OneCloud has a single 100 Mbit port, so WAN has to come from a USB
-# NIC or a tethered phone. Pre-create it on eth1; if nothing is plugged in
+# The OneCloud has a single onboard gigabit port, so WAN has to come from a
+# USB NIC or a tethered phone. Pre-create it on eth1; if nothing is plugged in
 # the interface simply stays down and the LAN keeps working.
 if ! uci -q get network.wan >/dev/null; then
 	uci -q set network.wan=interface
@@ -46,7 +46,7 @@ fi
 # Flow offloading is deliberately left off. Software offload moves
 # established flows into a flowtable that bypasses the netfilter path,
 # which breaks fwmark-based transparent proxying; hardware offload does
-# not exist for this SoC's stmmac driver. At 100 Mbit there is nothing to
-# gain. The LuCI checkbox still works if you ever want it.
+# not exist for this SoC's stmmac driver. The LuCI checkbox still works
+# if you ever want it.
 
 exit 0
