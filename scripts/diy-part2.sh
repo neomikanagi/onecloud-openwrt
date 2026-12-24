@@ -14,6 +14,8 @@ CFG=package/base-files/files/bin/config_generate
 PROXY=$(tr -d '[:space:]' < "${ROOT}/config/proxy")
 if [[ "${PROXY}" == homeproxy ]]; then
     series_add_homeproxy "${PWD}"
+else
+    series_passwall_newest_go "${PWD}"
 fi
 
 # luci-app-dockerman depends on ttyd. This series does not ship a web terminal.
