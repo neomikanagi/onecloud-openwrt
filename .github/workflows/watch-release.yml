@@ -12,7 +12,7 @@ on:
 
 permissions:
   actions: write
-  contents: read
+  contents: write # the keep-alive commit
 
 jobs:
   check:
@@ -40,3 +40,14 @@ jobs:
           if grep -qx "${PASSWALL2_RELEASE}${tag}" <<<"$have"; then echo "passwall2: released"
           elif [ "$(recent "$BUILD" passwall2)" != 0 ]; then echo "passwall2: built recently, not starting again"
           else gh workflow run build-passwall2.yml --repo "$GITHUB_REPOSITORY" --ref main; echo "passwall2: build started"; fi
+
+      # GitHub switches scheduled workflows off after 60 days without repository activity.
+      - name: Keep the schedules alive
+        run: |
+          last=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - last )) -gt $(( 40 * 86400 )) ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -q -m "keepalive (no repository activity for 40 days)"
+            git push origin HEAD:main
+          fi
