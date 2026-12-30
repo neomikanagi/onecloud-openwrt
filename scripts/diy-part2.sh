@@ -11,12 +11,8 @@ CFG=package/base-files/files/bin/config_generate
 
 # shellcheck source-path=SCRIPTDIR source=series-lib.sh
 . "${ROOT}/scripts/series-lib.sh"
-PROXY=$(tr -d '[:space:]' < "${ROOT}/config/proxy")
-if [[ "${PROXY}" == homeproxy ]]; then
-    series_add_homeproxy "${PWD}"
-else
-    series_passwall_newest_go "${PWD}"
-fi
+series_add_homeproxy "${PWD}"
+series_passwall_newest_go "${PWD}"
 
 # luci-app-dockerman depends on ttyd. This series does not ship a web terminal.
 DM=feeds/luci/applications/luci-app-dockerman/Makefile

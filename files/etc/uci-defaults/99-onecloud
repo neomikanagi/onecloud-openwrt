@@ -44,7 +44,7 @@ if [ -x /etc/init.d/passwall2 ] && [ "$(uci -q get passwall2.@global[0].enabled)
 	uci set passwall2.@global_forwarding[0].prefer_nft='1'
 	uci commit passwall2
 fi
-# PassWall2 image only. memlimit is bytes (the init comment says MB, wrong).
+# AdGuard Home: memlimit is bytes (the init comment says MB, wrong).
 # Off until `series-adguard enable`, which moves dnsmasq to 5053; then keep it.
 if [ -x /etc/init.d/adguardhome ] && [ "$(uci -q get dhcp.@dnsmasq[0].port)" != 5053 ]; then
 	uci set adguardhome.config.work_dir='/tmp/adguardhome'

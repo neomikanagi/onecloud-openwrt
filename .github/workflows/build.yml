@@ -69,13 +69,8 @@ jobs:
           . "${GITHUB_WORKSPACE}/scripts/series-lib.sh"
           tag=$(series_latest_tag "${REPO_URL}" "${SERIES_LINE}")
           [ -n "$tag" ] || { echo "::error::no ${SERIES_LINE:-stable} tag found"; exit 1; }
-          PROXY=$(tr -d '[:space:]' < "${GITHUB_WORKSPACE}/config/proxy")
-          case "$PROXY" in
-            homeproxy) prefix=onecloud-homeproxy- ;;
-            passwall2) prefix=onecloud-passwall2- ;;
-            *) echo "::error::config/proxy must be homeproxy or passwall2"; exit 1 ;;
-          esac
-          echo "building OpenWrt $tag ($PROXY)"
+          prefix=onecloud-main-
+          echo "building OpenWrt $tag"
           git clone --depth=1 --single-branch --branch "$tag" "${REPO_URL}" openwrt
           ln -sfn /workdir/openwrt "${GITHUB_WORKSPACE}/openwrt"
           echo "OPENWRT_SHA=$(git -C openwrt rev-parse HEAD)" >> "$GITHUB_ENV"
@@ -107,9 +102,7 @@ jobs:
             openwrt/target/linux/amlogic/base-files/etc/uci-defaults/*
           cd openwrt
           "${GITHUB_WORKSPACE}/scripts/diy-part1.sh"
-          if [[ "$(tr -d '[:space:]' < "${GITHUB_WORKSPACE}/config/proxy")" == passwall2 ]]; then
-            "${GITHUB_WORKSPACE}/scripts/passwall2-feeds.sh" "${GITHUB_WORKSPACE}/openwrt"
-          fi
+          "${GITHUB_WORKSPACE}/scripts/passwall2-feeds.sh" "${GITHUB_WORKSPACE}/openwrt"
 
       - name: Update and install feeds
         run: |
@@ -122,7 +115,6 @@ jobs:
           cd openwrt
           cp "${GITHUB_WORKSPACE}/config/onecloud.config" .config
           "${GITHUB_WORKSPACE}/scripts/diy-part2.sh" "${LAN_IP}" "${USE_CCACHE}"
-          ./scripts/feeds install -a
           make defconfig
 
       - name: Verify every requested package survived defconfig
@@ -130,7 +122,7 @@ jobs:
           cd openwrt
           missing=0
           while read -r sym; do
-            grep -qx "$sym" .config || { echo "MISSING: $sym"; missing=1; }
+            grep -qxF "$sym" .config || { echo "MISSING: $sym"; missing=1; }
           done < <(grep -E '^CONFIG_PACKAGE_[A-Za-z0-9._+-]+=y$' "${GITHUB_WORKSPACE}/config/onecloud.config")
           grep -qx 'CONFIG_TARGET_amlogic_meson8b_DEVICE_thunder-onecloud=y' .config || {
             echo "MISSING: target device"; missing=1; }
@@ -156,6 +148,12 @@ jobs:
         run: |
           cd openwrt
           make -j"$(nproc)" || make -j1 V=s
+          roots=(build_dir/target-*/root-amlogic)
+          [[ ${#roots[@]} == 1 ]]
+          for path in usr/bin/sing-box etc/config/homeproxy usr/bin/xray usr/share/passwall2/0_default_config \
+                      usr/bin/AdGuardHome usr/sbin/series-adguard usr/share/openwrt-series/adguard-config.lua; do
+            [[ -s "${roots[0]}/$path" ]] || { echo "::error::missing from rootfs: $path"; exit 1; }
+          done
           echo "status=success" >> "$GITHUB_OUTPUT"
           df -hT
           ls -lh bin/targets/amlogic/meson8b/
@@ -214,7 +212,7 @@ jobs:
           files: /tmp/fw/*
           make_latest: ${{ github.ref_name == 'main' }}
           body: |
-            OpenWrt `${{ env.OPENWRT_VERSION }}` (`${{ env.OPENWRT_SHA }}`) for Thunder OneCloud (Amlogic S805).
+            OpenWrt `${{ env.OPENWRT_VERSION }}` (`${{ env.OPENWRT_SHA }}`) for Thunder OneCloud (Amlogic S805). Includes HomeProxy (sing-box), PassWall2 (Xray) and AdGuard Home.
 
             | | |
             | --- | --- |

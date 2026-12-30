@@ -20,8 +20,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       OPENWRT_SERIES: ${{ vars.OPENWRT_SERIES }}
-      MAIN_RELEASE: onecloud-homeproxy-
-      PASSWALL2_RELEASE: onecloud-passwall2-
+      MAIN_RELEASE: onecloud-main-
       BUILD: build.yml
     steps:
       - uses: actions/checkout@v4
@@ -37,9 +36,6 @@ jobs:
           if grep -qx "${MAIN_RELEASE}${tag}" <<<"$have"; then echo "main: released"
           elif [ "$(recent "$BUILD" main)" != 0 ]; then echo "main: built recently, not starting again"
           else gh workflow run "$BUILD" --repo "$GITHUB_REPOSITORY" --ref main; echo "main: build started"; fi
-          if grep -qx "${PASSWALL2_RELEASE}${tag}" <<<"$have"; then echo "passwall2: released"
-          elif [ "$(recent "$BUILD" passwall2)" != 0 ]; then echo "passwall2: built recently, not starting again"
-          else gh workflow run build-passwall2.yml --repo "$GITHUB_REPOSITORY" --ref main; echo "passwall2: build started"; fi
 
       # GitHub switches scheduled workflows off after 60 days without repository activity.
       - name: Keep the schedules alive
